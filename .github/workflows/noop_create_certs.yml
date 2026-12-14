@@ -21,7 +21,7 @@ env:
   FASTLANE_KEY_ID: ${{ secrets.FASTLANE_KEY_ID }}
   FASTLANE_ISSUER_ID: ${{ secrets.FASTLANE_ISSUER_ID }}
   FASTLANE_KEY: ${{ secrets.FASTLANE_KEY }}
-  MATCH_REPO: ${{ vars.MATCH_REPO || 'NOOP-Match-Secrets' }}
+  MATCH_REPO: ${{ vars.MATCH_REPO || 'NOOP-Original-Match-Secrets' }}
 
 jobs:
   validate:

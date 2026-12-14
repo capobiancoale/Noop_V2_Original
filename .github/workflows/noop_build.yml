@@ -90,7 +90,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 120
     env:
-      MATCH_REPO: ${{ vars.MATCH_REPO || 'NOOP-Match-Secrets' }}
+      MATCH_REPO: ${{ vars.MATCH_REPO || 'NOOP-Original-Match-Secrets' }}
     steps:
       # App Store Connect only accepts builds made with a current SDK: use Xcode 26 (the runner default
       # when it already is 26+, otherwise the newest stable Xcode 26 installed).

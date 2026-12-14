@@ -24,8 +24,7 @@ separati:
 ## Configurazione (una volta sola)
 
 ### 1. I 6 secret
-**Settings → Secrets and variables → Actions → New repository secret**, con questi nomi esatti. Se hai già
-fatto la build TestFlight di un'altra NOOP (o di Loop), sono **gli stessi valori**:
+**Settings → Secrets and variables → Actions → New repository secret**, con questi nomi esatti:
 
 | Secret | Dove si trova |
 |---|---|
@@ -34,11 +33,11 @@ fatto la build TestFlight di un'altra NOOP (o di Loop), sono **gli stessi valori
 | `FASTLANE_ISSUER_ID` | stessa pagina, Issuer ID in alto |
 | `FASTLANE_KEY` | tutto il contenuto del file `AuthKey_XXXXXXXXXX.p8`, righe BEGIN/END comprese |
 | `GH_PAT` | token GitHub classic con scope `repo` (<https://github.com/settings/tokens>) |
-| `MATCH_PASSWORD` | la password che cifra il repository privato dei certificati `NOOP-Match-Secrets` |
+| `MATCH_PASSWORD` | una password che inventi tu: cifra il repository privato dei certificati `NOOP-Original-Match-Secrets`, che il workflow crea da solo |
 
 - Chiave `.p8` persa? Creane una nuova (Team Keys → **+**, accesso **Admin**) e usa i suoi tre valori.
-- `MATCH_PASSWORD` dimenticata? Aggiungi la variabile (scheda **Variables**) `MATCH_REPO` = `NOOP-Original-Match-Secrets`
-  e inventa una password nuova: il workflow crea da solo quel repository privato.
+- Vuoi usare un repository certificati che già hai (per esempio `NOOP-Match-Secrets`)? Aggiungi la variabile
+  (scheda **Variables**) `MATCH_REPO` con il suo nome, e metti in `MATCH_PASSWORD` la sua password.
 
 ### 2. Workflow "1. Validate Secrets" e "2. Add Identifiers"
 Tab **Actions** → **1. Validate Secrets** → **Run workflow** → deve diventare verde ✅.

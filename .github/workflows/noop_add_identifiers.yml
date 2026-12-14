@@ -24,7 +24,7 @@ jobs:
     needs: validate
     runs-on: macos-26
     env:
-      MATCH_REPO: ${{ vars.MATCH_REPO || 'NOOP-Match-Secrets' }}
+      MATCH_REPO: ${{ vars.MATCH_REPO || 'NOOP-Original-Match-Secrets' }}
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v5
