@@ -54,6 +54,9 @@ packages:
     path: Packages/StrandAnalytics
   StrandImport:
     path: Packages/StrandImport
+  # Personal "how am I today" engine (SPEC v2): pure Foundation-only value logic, outside the parity scope.
+  NoopPersonal:
+    path: Packages/NoopPersonal
   StrandDesign:
     path: Packages/StrandDesign
   # Clean-room local Oura ring BLE protocol (framing, auth, decoders, driver). Pure value types,
@@ -153,6 +156,7 @@ targets:
       - package: WhoopStore
       - package: StrandAnalytics
       - package: StrandImport
+      - package: NoopPersonal
       - package: StrandDesign
       - package: MarkdownUI
       - package: ZIPFoundation
@@ -359,6 +363,7 @@ targets:
       - package: WhoopStore
       - package: StrandAnalytics
       - package: StrandImport
+      - package: NoopPersonal
       - package: StrandDesign
       - package: MarkdownUI
       - package: ZIPFoundation
