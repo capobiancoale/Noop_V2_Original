@@ -8,19 +8,7 @@ import StrandAnalytics
 /// the same way `heroRingDiameter` / `clampedDayOffset` are tested. The Kotlin twins mirror these exactly.
 final class TodayChargeTapCollapseTests: XCTestCase {
 
-    // MARK: #205 one-word readiness read (kept on the hero after Readiness folded into the Charge tap)
-
-    func testReadinessWord_mapsEveryLevel() {
-        XCTAssertEqual(TodayView.readinessWord(.primed), "Push")
-        XCTAssertEqual(TodayView.readinessWord(.balanced), "Maintain")
-        XCTAssertEqual(TodayView.readinessWord(.strained), "Rest")
-        XCTAssertEqual(TodayView.readinessWord(.rundown), "Rest")
-    }
-
-    func testReadinessWord_insufficientHasNoWord() {
-        // Not enough history yet: the hero shows no readiness word (the old card hid itself), so nil.
-        XCTAssertNil(TodayView.readinessWord(.insufficient))
-    }
+    // The one-word read on the hero now comes from `DayPlanCopy.levelWord` (see DayVerdictBuilderTests).
 
     // MARK: S5 collapsed Data Sources footer summary
 

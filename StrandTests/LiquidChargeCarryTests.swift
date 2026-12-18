@@ -136,7 +136,7 @@ final class LiquidChargeCarryTests: XCTestCase {
     }
 
     /// Only the calibrating state owns a synthesis detail line. A scored / carried / no-data day leaves the
-    /// readiness one-liner (`synthLine`) untouched — no stray "N of 4" appears once the baseline is trusted.
+    /// Overall card (`OverallDayCard`) untouched — no stray "N of 4" appears once the baseline is trusted.
     func testOnlyCalibratingStateHasASynthesisDetailLine() {
         XCTAssertNil(Display.scored(pct: 61).calibrationDetail)
         XCTAssertNil(Display.carried(pct: 82.3, caption: "Last night · 4 Jul").calibrationDetail)
