@@ -63,6 +63,8 @@ final class HealthKitBridge: ObservableObject {
     @Published private(set) var lastError: String?
 
     private let store = HKHealthStore()
+    /// The store, for `GlucoseReader` (a separate file cannot see the private property).
+    var healthStore: HKHealthStore { store }
     private let repo: Repository
     /// Source id imported HealthKit data lands under (matches `AppModel.appleDeviceId`).
     private let appleDeviceId: String
@@ -135,7 +137,11 @@ final class HealthKitBridge: ObservableObject {
         // its own narrow type; Health Connect has no caffeine-only scope (caffeine is a field on
         // NutritionRecord, behind READ_NUTRITION — the whole food log), which is why Android is not
         // matched here. Never written back.
-        .dietaryCaffeine
+        .dietaryCaffeine,
+        // Glucose, insulin delivery and carbohydrates — READ-ONLY, consumed by `GlucoseReader` (the Overall
+        // card's night-window and 14-day CGM reads and the "carbs within 4 h of sleep" confounder). Never
+        // written back, never in `liveQuantityIds`: no background observer, the reads happen when Today loads.
+        .bloodGlucose, .insulinDelivery, .dietaryCarbohydrates
     ]
     private static let quantityWriteIds: [HKQuantityTypeIdentifier] = [
         .restingHeartRate, .heartRateVariabilitySDNN, .oxygenSaturation, .respiratoryRate
@@ -1428,7 +1434,7 @@ final class HealthKitBridge: ObservableObject {
     /// output back in as "apple-health" data — which would make the strap and "Apple Health" plot the
     /// same line for a strap-only user, and bias the apple-health average for someone who also has a
     /// watch. `HKSource.default()` is this app's own source. (Reimplemented from @vulnix0x4's PR #375.)
-    private static var notNoopAuthored: NSPredicate {
+    static var notNoopAuthored: NSPredicate {
         NSCompoundPredicate(notPredicateWithSubpredicate: HKQuery.predicateForObjects(from: [HKSource.default()]))
     }
 

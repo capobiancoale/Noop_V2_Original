@@ -175,6 +175,10 @@ struct StrandiOSApp: App {
         model.healthWriteBack = { [weak bridge] in
             _ = await bridge?.writeBackAfterNewData()
         }
+        // The Overall card's CGM read: foreground, on demand, nil when Health is off or the read failed.
+        model.glucoseFeedReader = { [weak bridge] from, to in
+            await bridge?.glucoseFeed(from: from, to: to)
+        }
     }
 
     /// The Shortcut-import alert's presentation binding, hoisted OUT of the `.alert` chain.

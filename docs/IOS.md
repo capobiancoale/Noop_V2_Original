@@ -579,7 +579,9 @@ targets:
           your device.
         NSHealthShareUsageDescription: >-
           NOOP reads your own Apple Health data on-device to compute recovery, strain,
-          and sleep. Nothing leaves your device.
+          and sleep. If you use a glucose sensor, it also reads your glucose, insulin and
+          carbohydrate entries, read-only, to describe your nights and days. Nothing
+          leaves your device.
         NSHealthUpdateUsageDescription: >-
           NOOP writes the metrics it computes from your strap back into Apple Health,
           on-device and only when you allow it.
