@@ -19,7 +19,7 @@ enum GlucoseReader {
         guard HKHealthStore.isHealthDataAvailable() else { return nil }
         guard let glucoseType = HKQuantityType.quantityType(forIdentifier: .bloodGlucose) else { return nil }
         let mgdL = HKUnit(from: "mg/dL")
-        guard let samples = await samples(store: store, type: glucoseType, from: from, to: to) else { return nil }
+        guard let samples = await fetchSamples(store: store, type: glucoseType, from: from, to: to) else { return nil }
         var seenMinutes = Set<Int>()
         var readings: [GlucoseReading] = []
         readings.reserveCapacity(samples.count)
@@ -35,15 +35,15 @@ enum GlucoseReader {
         // high is called "unexplained" rather than "explained", never the other way round.
         var carbTimes: [Date] = []
         if let carbType = HKQuantityType.quantityType(forIdentifier: .dietaryCarbohydrates),
-           let carbs = await samples(store: store, type: carbType, from: from, to: to) {
-            carbTimes = carbs.map(\.startDate)
+           let carbs = await fetchSamples(store: store, type: carbType, from: from, to: to) {
+            carbTimes = carbs.map { $0.startDate }
         }
         return GlucoseFeed(readings: readings, carbTimes: carbTimes)
     }
 
     /// Samples of `type` over the window, oldest first, excluding NOOP-authored ones. nil on a failed query.
-    private static func samples(store: HKHealthStore, type: HKQuantityType,
-                                from: Date, to: Date) async -> [HKQuantitySample]? {
+    private static func fetchSamples(store: HKHealthStore, type: HKQuantityType,
+                                     from: Date, to: Date) async -> [HKQuantitySample]? {
         let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForSamples(withStart: from, end: to, options: .strictStartDate),
             HealthKitBridge.notNoopAuthored,

@@ -28,14 +28,14 @@ final class DayVerdictBuilderTests: XCTestCase {
 
     /// A night that ended at 07:00 on `day` and began at 23:00 the evening before.
     private func span(_ day: String) -> NightSpan {
-        NightSpan(start: date("\(CivilDay.shifted(day, by: -1))T23:00:00Z"), end: date("\(day)T07:00:00Z"))
+        NightSpan(start: date("\(CivilDay.shifted(day, by: -1)!)T23:00:00Z"), end: date("\(day)T07:00:00Z"))
     }
 
     private func history(days: Int, charge: Double = 80) -> ([DailyMetric], [String: NightSpan]) {
         var rows: [DailyMetric] = []
         var spans: [String: NightSpan] = [:]
         for back in 0..<days {
-            let key = CivilDay.shifted(todayKey, by: -back)
+            let key = CivilDay.shifted(todayKey, by: -back)!
             rows.append(metric(key, charge: charge))
             spans[key] = span(key)
         }
