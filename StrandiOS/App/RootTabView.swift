@@ -494,6 +494,8 @@ struct RootTabView: View {
                     MoreRow("Shortcuts Export", "square.and.arrow.up.fill", .shortcutsExport)
                     // The plain 4.0 vs 5.0/MG capability grid — what NOOP reads live off each strap.
                     MoreRow("NOOP Limitations", "list.bullet.rectangle", .noopLimitations)
+                    // How the Overall verdict is reached: a replay of the last 90 days through the same rules.
+                    MoreRow("How NOOP decides", "gauge.with.dots.needle.33percent", .howNoopDecides)
                 }
                 moreSection("App") {
                     // #805/#811: the v7.3.1 #766 alarm consolidation moved Smart Alarm under a single
@@ -599,7 +601,7 @@ struct RootTabView: View {
 private enum MoreDestination: Hashable {
     case insightsHub, intelligence, coach, insights, explore, compare
     case live, workouts, liftLog, health, labBook, stress, breathe, intervals, rhythm
-    case fusedRecord, appleHealth, miBand, dataSources, backupSync, shortcutsExport, noopLimitations
+    case fusedRecord, appleHealth, miBand, dataSources, backupSync, shortcutsExport, noopLimitations, howNoopDecides
     case alarms, automations, testCentre, siriShortcuts, powerSaving, settings
 
     @ViewBuilder var destination: some View {
@@ -624,6 +626,7 @@ private enum MoreDestination: Hashable {
         case .miBand:          XiaomiBandView()
         case .dataSources:     DataSourcesView()
         case .noopLimitations: NoopLimitationsView()
+        case .howNoopDecides:  HowNoopDecidesView()
         case .backupSync:      BackupSyncView()
         case .shortcutsExport: ShortcutExportSettingsView()
         case .alarms:          SmartAlarmView()

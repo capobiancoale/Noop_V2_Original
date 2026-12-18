@@ -105,14 +105,9 @@ struct CoupledView: View {
         return AnalyticsEngine.Rest.composite(daily: d)
     }
 
-    /// On-device readiness, computed EXACTLY as Today does (ReadinessEngine.evaluate over the same rows,
-    /// anchored on the last scored day ONLY when carrying), so the one-word pill matches the home screen's
-    /// read. The carried anchor is gated on `isCarryingRecovery` (Today's `!todayScored` gate): on a normal
-    /// scored day today's own key wins, so Coupled's pill can't diverge from Today's onto yesterday (#787).
-    private var readinessLevel: ReadinessEngine.Level {
-        let anchor = (isCarryingRecovery ? carriedRecoveryDay?.day : day?.day) ?? Repository.logicalDayKey(Date())
-        return ReadinessEngine.evaluate(days: repo.days, today: anchor).level
-    }
+    /// The ONE resolver behind every "how am I today" read-out (`DayPlanStore`). Today fills it on each load;
+    /// this screen only renders it, so its pill can never state a different level than the home screen.
+    @ObservedObject private var dayPlanStore = DayPlanStore.shared
 
     var body: some View {
         // CoupledView is pushed from Today's card row. On iOS each tab supplies a NavigationStack, so the
@@ -234,8 +229,8 @@ struct CoupledView: View {
                 .font(StrandFont.overline)
                 .tracking(StrandFont.overlineTracking)
                 .foregroundStyle(sampled)
-            if let word = TodayView.readinessWord(readinessLevel) {
-                readinessPill(word)
+            if let word = DayPlanCopy.word(for: dayPlanStore.plan), let tint = DayPlanCopy.tint(for: dayPlanStore.plan) {
+                readinessPill(word, tint: tint)
                     .padding(.top, 2)
             }
         }
@@ -266,29 +261,16 @@ struct CoupledView: View {
         return String(localized: "Recovery, no data yet")
     }
 
-    /// The one-word readiness pill (Push / Maintain / Rest), tinted by the readiness level, matching the
-    /// Today hero pill chrome. Reuses TodayView's word + level colour so the read stays consistent.
-    private func readinessPill(_ word: String) -> some View {
-        let tint = readinessTint(readinessLevel)
-        return Text(word.uppercased())
+    /// The one-word verdict pill, matching the Today hero pill chrome and reading the same resolved value.
+    private func readinessPill(_ word: String, tint: Color) -> some View {
+        Text(word.uppercased())
             .font(StrandFont.overline)
             .tracking(StrandFont.overlineTracking)
             .foregroundStyle(tint)
             .padding(.horizontal, 12).padding(.vertical, 5)
             .background(Capsule(style: .continuous).fill(tint.opacity(0.12)))
             .overlay(Capsule(style: .continuous).stroke(tint.opacity(0.32), lineWidth: 1))
-            .accessibilityLabel("Readiness: \(word)")
-    }
-
-    /// The readiness level's tint, the SAME mapping TodayView.readinessColor uses.
-    private func readinessTint(_ l: ReadinessEngine.Level) -> Color {
-        switch l {
-        case .primed:       return StrandPalette.accent
-        case .balanced:     return StrandPalette.statusPositive
-        case .strained:     return StrandPalette.statusWarning
-        case .rundown:      return StrandPalette.metricRose
-        case .insufficient: return StrandPalette.textTertiary
-        }
+            .accessibilityLabel("Overall: \(word)")
     }
 
     // MARK: 2. STRAIN ROW, the effort vessel + coupled stat stack

@@ -4,8 +4,8 @@
 //  This is the FULL Today, re-created faithfully from the locked mockup
 //  (scratchpad/liquid-metal-home.html): sky title + record/add/battery controls,
 //  the three scores as liquid vessels with a card-level source badge, the live heart-rate
-//  thread, the five "your cards" as liquid chips, a greeting + readiness pills,
-//  Synthesis, Recovery Vitals, a Key Metrics grid (incl. steps), Last Workouts
+//  thread, the five "your cards" as liquid chips, a greeting + verdict pill,
+//  the Overall and Your-day cards, Recovery Vitals, a Key Metrics grid (incl. steps), Last Workouts
 //  and Data Sources. Every value binds to the SAME real data the classic
 //  TodayView reads (accessors verified against TodayView.swift), and every tap
 //  routes to the same public destination. The sky is a fixed, full-bleed
@@ -96,7 +96,6 @@ struct LiquidTodayView: View {
     /// #1862: the optional Coach launcher sheet. Presentation state only — opening it requests nothing.
     @State private var showCoachLauncher = false
     @State private var showSettings = false
-    @State private var synthesisExpanded = false
     @State private var showLiveSession = false
 
     /// Live Sessions (silent guardian) beta gate — the SAME key the Settings toggle writes. Default ON
@@ -132,11 +131,12 @@ struct LiquidTodayView: View {
     @State private var heartRateCardFrame: CGRect = .null
     private static let daySwipeSpace = "liquidTodayDaySwipeSpace"
 
-    // PERF: the body was rescanning repo.days (599 days) ~23× per pass for displayDay and ~3× for
-    // readiness on EVERY re-render (every HR notify, every canvas frame that invalidates, every scroll).
-    // Resolve both ONCE per data/day change in load() and read the cache in body (O(1)).
+    // PERF: the body was rescanning repo.days (599 days) ~23× per pass for displayDay on EVERY re-render
+    // (every HR notify, every canvas frame that invalidates, every scroll). Resolve it ONCE per data/day
+    // change in load() and read the cache in body (O(1)).
     @State private var cachedDisplayDay: DailyMetric?
-    @State private var cachedReadiness: ReadinessEngine.Readiness?
+    /// The resolved verdict every Today read-out renders (`DayPlanStore`): ONE funnel for the pill and both cards.
+    @ObservedObject private var dayPlanStore = DayPlanStore.shared
     /// The recovery-INDEPENDENT prior-day vitals carry (HRV / RHR / respiratory), resolved ONCE in load()
     /// alongside cachedDisplayDay. Fixes the v8 rollover blank: after 04:00, before tonight's sleep scores,
     /// today's row has no vitals yet, so these fall back to the last night that recorded them. Never
@@ -1148,7 +1148,7 @@ struct LiquidTodayView: View {
         .background(NoopPanelSurface(tint: tint, cornerRadius: 20, surfaceOpacity: cardOpacity))
     }
 
-    // MARK: - Synthesis (greeting + readiness pills + one-liner)
+    // MARK: - Overall (greeting + verdict pill + Overall and Your-day cards)
 
     /// Liquid parity with classic `effortZeroNote`: the "no cardio load yet" line shown in the synthesis
     /// card when today's Effort is ~0, so a calm day explains itself instead of a bare 0. Reuses classic's
@@ -1165,14 +1165,18 @@ struct LiquidTodayView: View {
                     .lineLimit(1).minimumScaleFactor(0.6)   // yield to the pills rather than push them to wrap
                 Spacer(minLength: 8)
                 HStack(spacing: 8) {
-                    if let word = readinessWord {
+                    // The verdict word comes from the ONE resolver (DayPlanStore), the same value the Overall card
+                    // below, the classic Today and the Coupled pill render. Today only: a navigated past day has
+                    // no verdict of its own here.
+                    if selectedDayOffset == 0, let word = DayPlanCopy.word(for: dayPlanStore.plan),
+                       let tint = DayPlanCopy.tint(for: dayPlanStore.plan) {
                         Text(word)
                             .font(StrandFont.caption.weight(.bold))
-                            .foregroundStyle(StrandPalette.chargeColor)
+                            .foregroundStyle(tint)
                             .padding(.horizontal, 13)
                             .padding(.vertical, 6)
-                            .background(Capsule().fill(StrandPalette.chargeColor.opacity(0.14))
-                                .overlay(Capsule().strokeBorder(StrandPalette.chargeColor.opacity(0.3), lineWidth: 1)))
+                            .background(Capsule().fill(tint.opacity(0.14))
+                                .overlay(Capsule().strokeBorder(tint.opacity(0.3), lineWidth: 1)))
                     }
                     HStack(spacing: 5) {
                         Circle().fill(StrandPalette.chargeColor).frame(width: 6, height: 6)
@@ -1189,58 +1193,19 @@ struct LiquidTodayView: View {
             .padding(.horizontal, 2)
             .padding(.top, 4)
 
-            Button { withAnimation(.easeInOut(duration: 0.2)) { synthesisExpanded.toggle() } } label: {
-                card {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("SYNTHESIS").font(StrandFont.overline).tracking(1.6)
-                                .foregroundStyle(StrandPalette.textSecondary)
-                            Spacer()
-                            Text(synthesisExpanded
-                                 ? String(localized: "hide")
-                                 : String(localized: "show"))
-                                .font(StrandFont.caption)
-                                .foregroundStyle(StrandPalette.textTertiary)
-                        }
-                        // While the baseline calibrates, the honest "N of 4 nights" progress replaces the
-                        // readiness one-liner here — the same swap classic makes (`calibrationDetail ??
-                        // synthesisCardDetail`), so the count the short greeting pill can't carry lands in
-                        // the card and both Today screens read identically.
-                        Text(chargeDisplay.calibrationDetail ?? synthLine)
-                            .font(StrandFont.body).foregroundStyle(StrandPalette.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        // The reason the count is not moving, when nights are arriving empty. Sits under
-                        // the progress rather than replacing it: the wearer needs both the number and why.
-                        if let why = chargeDisplay.calibrationReason(
-                            dayKeys: repo.days.map(\.day), nightlyHrv: repo.days.map(\.avgHrv),
-                            today: Repository.logicalDayKey(Date())) {
-                            Text(why).font(StrandFont.caption)
-                                .foregroundStyle(StrandPalette.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        // #530 follow-up: the classic hero's "no cardio load yet" note (effortZeroNote),
-                        // shown on a calm day so today's ~0 Effort explains itself instead of a bare 0.
-                        if let note = effortZeroNote {
-                            HStack(alignment: .top, spacing: 6) {
-                                Image(systemName: "info.circle")
-                                    .font(StrandFont.footnote)
-                                    .foregroundStyle(StrandPalette.effortColor)
-                                    .accessibilityHidden(true)
-                                Text(note)
-                                    .font(StrandFont.footnote)
-                                    .foregroundStyle(StrandPalette.textTertiary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        if synthesisExpanded {
-                            Text(LocalizedStringKey(readiness.summary)).font(StrandFont.caption)
-                                .foregroundStyle(StrandPalette.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
+            // The Overall card replaces the old synthesis card. While the baseline calibrates, the honest
+            // "N of 4 nights" progress (and the reason the count is not moving) leads the card, as it did
+            // before; #530's "no cardio load yet" note rides along on a calm day.
+            OverallDayCard(
+                plan: selectedDayOffset == 0 ? dayPlanStore.plan : nil,
+                calibrationDetail: chargeDisplay.calibrationDetail,
+                calibrationReason: chargeDisplay.calibrationReason(
+                    dayKeys: repo.days.map(\.day), nightlyHrv: repo.days.map(\.avgHrv),
+                    today: Repository.logicalDayKey(Date())),
+                effortNote: effortZeroNote)
+            if selectedDayOffset == 0 {
+                YourDayCard(plan: dayPlanStore.plan)
             }
-            .buttonStyle(LiquidPressStyle())
         }
     }
 
@@ -1636,12 +1601,12 @@ struct LiquidTodayView: View {
             hydrationTotalML = nil
             hydrationGoalML = nil
         }
-        // Resolve the O(days) lookups ONCE here (not on every body re-render): the selected day and the
-        // readiness verdict. Both scan repo.days (up to 599 rows); doing it per-render was the stutter.
+        // Resolve the O(days) lookups ONCE here (not on every body re-render): the selected day. It scans
+        // repo.days (up to 599 rows); doing it per-render was the stutter. The verdict is resolved once, in
+        // DayPlanStore, and read from there by the pill and both cards.
         let day = resolveDisplayDay()
         cachedDisplayDay = day
         await reloadRRUnitPolicy()
-        cachedReadiness = ReadinessEngine.evaluate(days: repo.days, today: day?.day)
         // Prior-day vitals carry, resolved ONCE here (never in body). Bound to today's own key so it can't
         // echo today's still-forming row; only on today (a past day's own row is the whole story).
         let tkey = cachedDisplayDay?.day ?? selectedDayKey
@@ -1896,6 +1861,10 @@ struct LiquidTodayView: View {
             hostedStressActivityMaskedHours = 0
         }
 
+        // The one verdict resolver: recomputed on every reload (`repo.refreshSeq` re-keys this task), last, so
+        // its HealthKit read never delays the rest of Today.
+        await dayPlanStore.refresh(repo: repo, profile: profile)
+
         // First load done — bring the hero gauges + sky to life now the launch churn has settled.
         if !dataLoaded { withAnimation(.easeIn(duration: 0.4)) { dataLoaded = true } }
     }
@@ -1919,13 +1888,6 @@ struct LiquidTodayView: View {
 
     // MARK: - Derived (sync, off repo.today / repo.days)
 
-    /// Cached in load() — ReadinessEngine.evaluate scans the full history and was invoked ~3× per body
-    /// pass (readinessWord + synthLine + readiness.summary). The fallback runs only in the brief window
-    /// before the first load() populates the cache.
-    private var readiness: ReadinessEngine.Readiness {
-        cachedReadiness ?? ReadinessEngine.evaluate(days: repo.days, today: cachedDisplayDay?.day)
-    }
-
     /// One card-level provenance label. Identical winners collapse to one name; mixed scores show at most
     /// two distinct winners in Charge / Effort / Rest order so the compact badge stays readable.
     private var heroSourceLabel: String? {
@@ -1947,35 +1909,6 @@ struct LiquidTodayView: View {
             if labels.count == 2 { break }
         }
         return labels.isEmpty ? nil : labels.joined(separator: " + ")
-    }
-
-    private var readinessWord: String? {
-        switch readiness.level {
-        case .primed: return String(localized: "Push")
-        case .balanced: return String(localized: "Maintain")
-        case .strained, .rundown: return String(localized: "Rest")
-        case .insufficient: return nil
-        }
-    }
-
-    private var synthLine: String {
-        // #612: when still calibrating BECAUSE the strap stopped delivering nights (connected, but no new
-        // night for > staleDays), say so directly instead of "still learning your baseline" — the honest
-        // calibrating state with its reason attached. `stale` is always > staleDays (14), so always plural.
-        if readiness.level == .insufficient,
-           let stale = Baselines.nightsSinceNewestValidNight(dayKeys: repo.days.map(\.day),
-                                                             nightlyHrv: repo.days.map(\.avgHrv),
-                                                             today: Repository.logicalDayKey(Date())),
-           stale > Baselines.staleDays {
-            return String(localized: "No new nights from your strap for \(stale) days. Check it's connected and saving data.")
-        }
-        switch readiness.level {
-        case .primed: return String(localized: "You're primed. A hard session should land well today.")
-        case .balanced: return String(localized: "You're in a good spot for training.")
-        case .strained: return String(localized: "Signals are down a touch. Keep it easy today.")
-        case .rundown: return String(localized: "Several recovery signals are down. Prioritise rest today.")
-        case .insufficient: return String(localized: "Still learning your baseline. A few more nights and this fills in.")
-        }
     }
 
     private var greeting: String {

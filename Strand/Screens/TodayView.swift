@@ -220,6 +220,9 @@ struct TodayView: View {
     // passes clean tests), so it is left as a follow-up rather than rushed in alongside the load-path fix.
     @EnvironmentObject var profile: ProfileStore
     @EnvironmentObject var router: NavRouter
+    /// The ONE resolver behind every "how am I today" read-out (`DayPlanStore`): the hero pill and the Overall
+    /// words here render its value, the same one the Liquid Today, the Coupled pill and the alert banner use.
+    @ObservedObject private var dayPlanStore = DayPlanStore.shared
     /// The "update ringer", the bell in the top bar opens this inbox; dismissed Today cards post into it.
     @EnvironmentObject var updateStore: UpdateStore
 
@@ -854,20 +857,6 @@ struct TodayView: View {
     /// `RecoveryScorer.skinTempRelative` (no recompute) so it reads identically to the Intelligence screen.
     private var chargeSkinTempRel: SkinTempRelative? {
         RecoveryScorer.skinTempRelative(deviationC: chargeBreakdownRow?.skinTempDevC)
-    }
-
-    /// #205 (one-word readiness read kept on the hero: Push / Maintain / Rest). PURE mapping of the
-    /// existing `ReadinessEngine.Level` so the hero keeps a glanceable verdict even though the full
-    /// Readiness card folds into the Charge breakdown sheet (S4). `insufficient` returns nil (the hero then
-    /// shows no readiness word, matching the old card hiding itself). Mirror EXACTLY in Kotlin.
-    static func readinessWord(_ level: ReadinessEngine.Level) -> String? {
-        switch level {
-        case .primed:       return String(localized: "Push")
-        case .balanced:     return String(localized: "Maintain")
-        case .strained:     return String(localized: "Rest")
-        case .rundown:      return String(localized: "Rest")
-        case .insufficient: return nil
-        }
     }
 
     // MARK: Component 2, explained score states (calibrating / carriedLastNight / needsStrap)
@@ -1720,46 +1709,31 @@ struct TodayView: View {
     // MARK: Readiness, on-device training-readiness synthesis (HRV / resting-HR / load).
 
     /// S4: Readiness now lives behind the Charge-ring tap (in `chargeBreakdownSheet`), not as a standalone
-    /// home-screen card. This wrapper is retained for the sheet's use: a titled header + the card body. A
-    /// one-word readiness read (Push / Maintain / Rest, #205) stays on the hero so the home screen keeps a
-    /// glanceable verdict. Hidden when there isn't enough history (the `.insufficient` level).
+    /// home-screen card. This wrapper is retained for the sheet's use: a titled header + the card body, which
+    /// lists the per-signal evidence only. The one-word verdict on the hero comes from `DayPlanStore`, not from
+    /// here. Hidden when there isn't enough history (the `.insufficient` level).
     @ViewBuilder
     private func readinessCard(_ r: ReadinessEngine.Readiness) -> some View {
-        let headline = readinessHeadlineText(r.level)
-        let summary = readinessSummaryText(r.level)
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {
-            // When Readiness is anchored on the carried last-scored day (#543), the overline stamps its
+            // When the signals are anchored on the carried last-scored day (#543), the overline stamps its
             // date so the prior read isn't passed off as today's; otherwise the usual prompt.
             SectionHeader("Readiness",
                           overline: lastScoredRecoveryDay.map { "\(carriedCaption($0))" } ?? "Should you push today?")
             NoopCard {
                     VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 10) {
-                            Circle().fill(readinessColor(r.level)).frame(width: 10, height: 10)
-                                .accessibilityHidden(true)
-                            Text(headline).font(StrandFont.headline)
-                                .foregroundStyle(StrandPalette.textPrimary)
-                                .accessibilityLabel("Readiness: \(levelWord(r.level)). \(headline)")
-                            Spacer()
-                            if let acwr = r.acwr {
+                        // Per-signal evidence only. The level word and the summary sentence that used to head this
+                        // card are the Overall verdict's now (one resolver, `DayPlanStore`), so this card can
+                        // never state a second, different level for the same day.
+                        if let acwr = r.acwr {
+                            HStack {
+                                Spacer(minLength: 0)
                                 Text("load \(String(format: "%.2f", locale: AppLanguage.activeLocale, acwr))")
                                     .font(StrandFont.captionNumber)
                                     .foregroundStyle(StrandPalette.textTertiary)
                                     .help("Acute (7-day) vs chronic (28-day) training load. 0.8–1.3 is the sweet spot.")
                             }
                         }
-                        // #1405: mark this as a DIFFERENT axis from the home Synthesis word (the Charge-%
-                        // band). Stated where the two get compared, so "Primed" here vs "Steady" there
-                        // doesn't read as one value contradicting itself. Keep parity with Kotlin.
-                        Text("A training read, separate from your Charge score.")
-                            .font(StrandFont.footnote)
-                            .foregroundStyle(StrandPalette.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(summary).font(StrandFont.subhead)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
                         if !r.signals.isEmpty {
-                            Divider().overlay(StrandPalette.hairline)
                             ForEach(r.signals, id: \.key) { s in
                                 let label = readinessSignalLabel(s.key)
                                 let detail = readinessDetailText(s)
@@ -1800,31 +1774,6 @@ struct TodayView: View {
 
     // Word + glyph equivalents so the colour-coded severity isn't carried by hue
     // alone, read by VoiceOver and visible to colour-blind users.
-    private func readinessHeadlineText(_ level: ReadinessEngine.Level) -> String {
-        switch level {
-        case .primed: return String(localized: "Primed")
-        case .balanced: return String(localized: "Balanced")
-        case .strained: return String(localized: "Strained")
-        case .rundown: return String(localized: "Run down")
-        case .insufficient: return String(localized: "Readiness")
-        }
-    }
-
-    private func readinessSummaryText(_ level: ReadinessEngine.Level) -> String {
-        switch level {
-        case .primed:
-            return String(localized: "Your signals are aligned and your load is supported. A harder session is well backed today.")
-        case .balanced:
-            return String(localized: "Nothing's flagging. Train to feel - your body's holding steady.")
-        case .strained:
-            return String(localized: "One of your signals is flagging. You can train, but keep it controlled and bank the recovery.")
-        case .rundown:
-            return String(localized: "Several signals are down at once. Treat today as recovery - easy movement, real sleep tonight.")
-        case .insufficient:
-            return String(localized: "A few more nights of data and your readiness read will sharpen.")
-        }
-    }
-
     private func readinessSignalLabel(_ key: String) -> String {
         switch key {
         case "hrv": return String(localized: "HRV")
@@ -1886,16 +1835,6 @@ struct TodayView: View {
             : String(format: "%.\(decimals)f", locale: AppLanguage.activeLocale, value)
     }
 
-    private func levelWord(_ l: ReadinessEngine.Level) -> String {
-        switch l {
-        case .primed:       return String(localized: "Primed")
-        case .balanced:     return String(localized: "Balanced")
-        case .strained:     return String(localized: "Strained")
-        case .rundown:      return String(localized: "Run down")
-        case .insufficient: return String(localized: "Not enough data")
-        }
-    }
-
     private func flagWord(_ f: ReadinessEngine.Flag) -> String {
         switch f {
         case .good:    return String(localized: "Good")
@@ -1912,16 +1851,6 @@ struct TodayView: View {
         case .neutral: return "minus.circle.fill"
         case .watch:   return "exclamationmark.circle.fill"
         case .bad:     return "exclamationmark.triangle.fill"
-        }
-    }
-
-    private func readinessColor(_ l: ReadinessEngine.Level) -> Color {
-        switch l {
-        case .primed:       return StrandPalette.accent
-        case .balanced:     return StrandPalette.statusPositive
-        case .strained:     return StrandPalette.statusWarning
-        case .rundown:      return StrandPalette.metricRose
-        case .insufficient: return StrandPalette.textTertiary
         }
     }
 
@@ -2298,11 +2227,11 @@ struct TodayView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 8)
-                // S4 (#205): the one-word readiness read kept on the hero now the full Readiness card folded
-                // into the Charge-ring tap. Push / Maintain / Rest, derived from the existing Readiness
-                // level; hidden when there isn't enough history (nil word). Sits beside the confidence pill.
-                if let word = Self.readinessWord(readiness.level) {
-                    readinessHeroPill(word)
+                // The one-word verdict kept on the hero (Push / Train as usual / Light day / Recovery day), read
+                // from the single resolver. Hidden until a read exists (nil word). Sits beside the confidence pill.
+                if selectedDayOffset == 0, let word = DayPlanCopy.word(for: dayPlanStore.plan),
+                   let tint = DayPlanCopy.tint(for: dayPlanStore.plan) {
+                    verdictHeroPill(word, tint: tint)
                 }
                 recoveryStatePill(score: score)
                     .layoutPriority(1)
@@ -2403,27 +2332,25 @@ struct TodayView: View {
         }
     }
 
-    /// S4 (#205): the one-word readiness pill on the hero (Push / Maintain / Rest). A small tinted capsule
-    /// matching the score-pill chrome, coloured by the readiness level. Tapping it opens the Charge
-    /// breakdown sheet, where the FULL Readiness card now lives, so the glanceable word still leads to the
-    /// detail it summarises.
-    private func readinessHeroPill(_ word: String) -> some View {
+    /// The one-word verdict pill on the hero. A small tinted capsule matching the score-pill chrome, coloured by
+    /// the verdict. Tapping it opens the Charge breakdown sheet, where the per-signal evidence now lives.
+    private func verdictHeroPill(_ word: String, tint: Color) -> some View {
         Button {
             showChargeBreakdown = true
         } label: {
             Text(word)
                 .font(StrandFont.overline)
                 .tracking(StrandFont.overlineTracking)
-                .foregroundStyle(readinessColor(readiness.level))
+                .foregroundStyle(tint)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(Capsule(style: .continuous).fill(readinessColor(readiness.level).opacity(0.12)))
-                .overlay(Capsule(style: .continuous).stroke(readinessColor(readiness.level).opacity(0.32), lineWidth: 1))
+                .background(Capsule(style: .continuous).fill(tint.opacity(0.12)))
+                .overlay(Capsule(style: .continuous).stroke(tint.opacity(0.32), lineWidth: 1))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Readiness: \(word)")
-        .accessibilityHint("See your full readiness")
+        .accessibilityLabel("Overall: \(word)")
+        .accessibilityHint("See the signal details")
     }
 
     // MARK: - Your cards (#582 / Design Reset)
@@ -4560,6 +4487,8 @@ struct TodayView: View {
         // inside makes it a no-op unless a sleep card is actually hosted.
         await loadHostedSleepModel()
         await loadHostedStress()
+        // Resolve the day's verdict once, on every load, for the pill below and the other Today surfaces.
+        await dayPlanStore.refresh(repo: repo, profile: profile)
         // #849: a bare Today RE-MOUNT (tab-away + return, or an Apple-Health import that recreates the view)
         // re-fires this task with TodayView's `@State` reset, so the heavy history-wide pass re-ran in full
         // every time even when NOTHING in the data had changed: hundreds of redundant reads (incl. the

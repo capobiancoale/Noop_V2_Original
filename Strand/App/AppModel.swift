@@ -696,6 +696,13 @@ final class AppModel: ObservableObject {
         await intelligence.analyzeRecent()
     }
 
+    /// Reads CGM readings and carbohydrate-entry times from Apple Health for a window, set by `StrandiOSApp`.
+    /// nil on macOS and on a build without Health access; the closure itself returns nil when Health is not
+    /// authorized or the read failed. Same closure-instead-of-reference reasoning as `healthWriteBack`.
+    var glucoseFeedReader: ((Date, Date) async -> GlucoseFeed?)? {
+        didSet { DayPlanStore.shared.glucoseReader = glucoseFeedReader }
+    }
+
     #if os(iOS)
     /// Push freshly-offloaded data to Apple Health, set by `StrandiOSApp` (#1021).
     ///
@@ -2078,15 +2085,17 @@ final class AppModel: ObservableObject {
         // surface in the Health hub's Heads-Up card, never as a scary banner).
         switch result.level {
         case .raised:
-            healthAlert = HealthAlert(message: result.message ?? .raised,
-                                      firedSignals: result.firedSignals)
+            // A signal-driven "take it easy" is the Overall verdict's heads-up (`DayPlanStore`), which has its
+            // own rules, confounders and wording. Publishing this older engine's alert too would let two
+            // detectors state one fact differently, so only the user's own "unwell" log is published below.
+            healthAlert = nil
         case .alreadyUnwell:
             healthAlert = HealthAlert(message: result.message ?? .alreadyUnwell,
                                       firedSignals: result.firedSignals)
         case .quiet, .mild, .suppressed:
             healthAlert = nil
         }
-        if healthAlert != nil, previous == nil {
+        if healthAlert != nil, previous == nil, result.level == .alreadyUnwell {
             // Notifications retain their established copy contract; Home renders the semantic result.
             IllnessNotifier.post(result.copy)
         }

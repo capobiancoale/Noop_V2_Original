@@ -1,15 +1,30 @@
 import SwiftUI
 import StrandDesign
 import StrandAnalytics
+import NoopPersonal
 import Foundation
 
-/// Strain/illness early-warning banner. Observes AppModel in isolation so the ~1 Hz HR stream
-/// re-renders only this small view, not the whole screen. Renders nothing when there's no alert.
+/// Early-warning banner. Observes AppModel in isolation so the ~1 Hz HR stream re-renders only this small
+/// view, not the whole screen. Renders nothing when there's no alert.
+///
+/// It shows exactly two things, neither with logic of its own: the user's own "I feel unwell" log, and the
+/// Overall verdict's heads-up (`DayPlanStore`, only while the Automations early-warning toggle is on). The old
+/// signal-based "your body looks strained" alert is gone, so no second detector can say "take it easy" while
+/// the Overall card says Push.
 struct HealthAlertBanner: View {
     @EnvironmentObject var model: AppModel
+    @ObservedObject private var dayPlanStore = DayPlanStore.shared
+
+    private var copy: String? {
+        if let alert = model.healthAlert, alert.message != .raised { return localizedHealthAlertCopy(alert) }
+        if dayPlanStore.illnessWatchOn, dayPlanStore.plan?.headsUpHeld == true, dayPlanStore.plan?.today?.level != .noRead {
+            return DayPlanCopy.headsUp
+        }
+        return nil
+    }
+
     var body: some View {
-        if let alert = model.healthAlert {
-            let copy = localizedHealthAlertCopy(alert)
+        if let copy {
             // A frosted, warning-tinted alert card (not a flat coloured bar) — prominent but on-brand.
             // The amber wash + a glyph in a soft amber chip read as an early-warning without a hard rule.
             NoopCard(padding: 14, tint: StrandPalette.statusWarning) {

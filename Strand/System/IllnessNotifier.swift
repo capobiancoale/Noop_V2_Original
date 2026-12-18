@@ -15,8 +15,18 @@ enum IllnessNotifier {
             .requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    /// Post the early-warning, at most once per local calendar day.
+    /// Post the early-warning for a day the user logged feeling unwell, at most once per local calendar day.
     static func post(_ message: String) {
+        deliver(title: String(localized: "Early warning: take it easy"), body: message)
+    }
+
+    /// Post the heads-up from the Overall verdict (`DayPlanStore`), under the same once-a-day limit. It is the
+    /// ONLY signal-driven notification, so it cannot say "take it easy" on different logic than the Today card.
+    static func postHeadsUp(_ message: String) {
+        deliver(title: String(localized: "A heads-up from your signals"), body: message)
+    }
+
+    private static func deliver(title: String, body message: String) {
         let day = dayKey(Date())
         let d = UserDefaults.standard
         guard d.string(forKey: lastDayKey) != day else { return }
@@ -30,7 +40,7 @@ enum IllnessNotifier {
         center.getNotificationSettings { settings in
             guard settings.authorizationStatus == .authorized else { return }
             let content = UNMutableNotificationContent()
-            content.title = String(localized: "Early warning: take it easy")
+            content.title = title
             content.subtitle = String(localized: "On-device estimate (approximate), not a diagnosis.")
             content.body = message
             content.sound = .default
